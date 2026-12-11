@@ -1,0 +1,302 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Official PostgreSQL
+    # Exporter image
+    # (prometheuscommunity/
+    # postgres-exporter on
+    # Docker Hub, the
+    # Prometheus Community
+    # project's own image),
+    # version-pinned to the
+    # v0.21.1 tag for amd64
+    # and arm64 (verified from
+    # the Docker Hub API), not
+    # latest. The image is
+    # bundled unmodified.
+    # PostgreSQL Exporter is
+    # Apache-2.0 licensed,
+    # bundled dependencies
+    # under their own
+    # licences, and the
+    # PostgreSQL, Prometheus
+    # and PostgreSQL Exporter
+    # names are trademarks of
+    # their owners (see the
+    # .lang, disclosed in all
+    # 26 languages). It is a
+    # client-type exporter: it
+    # connects to a
+    # PostgreSQL server YOU
+    # specify and publishes
+    # its metrics in
+    # Prometheus format at
+    # /metrics (multi-target
+    # /probe also available),
+    # in one container on this
+    # one port. It contains no
+    # database of its own and
+    # is useless until you
+    # point it at a real
+    # PostgreSQL server (see
+    # below); the only state
+    # is datasource.txt,
+    # postgres_exporter.yml
+    # and web.yml in the TOS
+    # data folder.
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # The TOS data folder is
+    # mounted at /data. On
+    # first start the wrapper
+    # seeds three files into
+    # it, all mode 600, and
+    # never overwrites them
+    # afterwards (verified
+    # live): datasource.txt
+    # with a PLACEHOLDER
+    # connection string
+    # (127.0.0.1, user
+    # postgres_exporter,
+    # password CHANGE_ME --
+    # it authenticates
+    # nowhere and must be
+    # replaced with your own
+    # PostgreSQL host, user
+    # and password),
+    # postgres_exporter.yml
+    # with a commented
+    # auth_modules example
+    # for /probe, and web.yml
+    # with no users. Edit
+    # datasource.txt in the
+    # app data folder with
+    # the NAS file manager,
+    # then restart the app.
+    # Privacy: anyone who can
+    # read the app data
+    # folder can read these
+    # files, including the
+    # database password you
+    # put in datasource.txt
+    # and any credentials or
+    # password hashes in the
+    # other files; keep the
+    # folder private and back
+    # it up. Deleting the app
+    # data folder deletes the
+    # configuration (disclosed
+    # in all 26 languages).
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    # HTTP port only (9187
+    # inside the container,
+    # the exporter's own
+    # port) at <NAS>:18534:
+    # landing page at /,
+    # PostgreSQL metrics at
+    # /metrics and
+    # multi-target probes at
+    # /probe?target=<host:
+    # port>. There is NO
+    # authentication by
+    # default (see below) and
+    # the HTTP is
+    # unencrypted: anyone who
+    # can reach this port can
+    # read your database
+    # metrics and make the
+    # exporter connect to an
+    # arbitrary PostgreSQL
+    # target from the NAS
+    # network via /probe
+    # (SSRF-like risk).
+    # Trusted LAN only, never
+    # expose it to the
+    # internet (see the
+    # .lang, disclosed in all
+    # 26 languages). This is
+    # the only published
+    # port.
+    ports:
+      - "18534:9187"
+    # Only the timezone and a
+    # loopback proxy bypass
+    # are set. No real
+    # credential is packaged;
+    # the connection string
+    # comes from
+    # datasource.txt in the
+    # data folder.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+    # user: "0:0" is
+    # DELIBERATE for the
+    # start wrapper only,
+    # same shape as JSON
+    # Exporter: the wrapper
+    # must seed the three
+    # config files into the
+    # TOS data folder (which
+    # a root-owned folder
+    # would make unwritable
+    # for the image's nobody
+    # user) and chown that
+    # folder to uid 65534,
+    # then it drops
+    # privileges with setpriv
+    # and the exporter itself
+    # runs as the
+    # unprivileged nobody
+    # user uid/gid 65534 (the
+    # official image's own
+    # user). No privileged
+    # mode, host networking
+    # or device access is
+    # needed (9187 is above
+    # the privileged port
+    # range). This root-start
+    # reason is disclosed in
+    # the .lang in all 26
+    # languages and in the
+    # submission Remarks.
+    user: "0:0"
+    # No fixed default
+    # credential protects
+    # this app and none can
+    # be generated: basic
+    # auth needs a bcrypt
+    # password hash in
+    # web.yml, but the image
+    # ships no bcrypt tool
+    # (no htpasswd, openssl
+    # or python; BusyBox
+    # mkpasswd makes only
+    # des/md5/sha256/sha512/
+    # yescrypt hashes, which
+    # the exporter rejects,
+    # same limitation as JSON
+    # Exporter), so a random
+    # password cannot be
+    # created on first start.
+    # The seeded web.yml
+    # therefore has no users
+    # and the exporter runs
+    # WITHOUT authentication,
+    # disclosed strongly in
+    # all 26 languages:
+    # trusted LAN only, never
+    # expose it to the
+    # internet. An admin can
+    # add their own bcrypt
+    # hash under
+    # basic_auth_users in
+    # web.yml (example in the
+    # seeded file). The
+    # seeded datasource.txt
+    # placeholder password
+    # CHANGE_ME is not a
+    # credential for this app
+    # and authenticates
+    # nowhere; replace it.
+    # --log.level=warn keeps
+    # connection details out
+    # of the container log.
+    # Third-party API
+    # disclosure: the
+    # exporter connects only
+    # to the PostgreSQL
+    # server in
+    # datasource.txt and to
+    # /probe targets chosen
+    # by whoever calls it,
+    # sending the configured
+    # database credentials
+    # and SQL metric queries
+    # plus the NAS source IP;
+    # that is the SSRF-like
+    # risk above. It makes no
+    # other third-party API
+    # calls and sends no
+    # analytics or telemetry.
+    # This is disclosed in
+    # the .lang in all 26
+    # languages.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        mkdir -p /data
+        if [ ! -f /data/datasource.txt ]; then
+          cat > /data/datasource.txt <<'EOF'
+        postgresql://postgres_exporter:CHANGE_ME@127.0.0.1:5432/postgres?sslmode=disable
+        EOF
+          chmod 600 /data/datasource.txt
+        fi
+        if [ ! -f /data/postgres_exporter.yml ]; then
+          cat > /data/postgres_exporter.yml <<'EOF'
+        # PostgreSQL Exporter config. The default target comes
+        # from datasource.txt in this folder. For multi-target
+        # /probe?target=<host:port>&auth_module=foo you may
+        # define preset credentials here, e.g.:
+        # auth_modules:
+        #   foo:
+        #     type: userpass
+        #     userpass:
+        #       username: postgres_exporter
+        #       password: "CHANGE_ME"
+        #     options:
+        #       sslmode: disable
+        # Docs: https://github.com/prometheus-community/postgres_exporter
+        auth_modules: {}
+        EOF
+          chmod 600 /data/postgres_exporter.yml
+        fi
+        if [ ! -f /data/web.yml ]; then
+          cat > /data/web.yml <<'EOF'
+        # Web server config (exporter-toolkit). No users are
+        # configured, so there is NO authentication: anyone
+        # who can reach the port can read /metrics and use
+        # /probe. Trusted LAN only. To require basic auth,
+        # add a bcrypt password hash (generate it outside
+        # the NAS, e.g. with htpasswd -nBC 10 "") like:
+        # basic_auth_users:
+        #   admin: "$2y$10$...."
+        EOF
+          chmod 600 /data/web.yml
+        fi
+        chown -R 65534:65534 /data
+        DATA_SOURCE_NAME=$(cat /data/datasource.txt)
+        export DATA_SOURCE_NAME
+        exec setpriv --reuid=65534 --regid=65534 --clear-groups /bin/postgres_exporter --config.file=/data/postgres_exporter.yml --web.config.file=/data/web.yml --web.listen-address=:9187 --log.level=warn
+    # Healthcheck sends a
+    # plain HTTP request to
+    # the landing page with
+    # BusyBox nc and requires
+    # an HTTP response line,
+    # so it passes both
+    # without authentication
+    # (200) and with basic
+    # auth enabled in web.yml
+    # (401), and fails when
+    # nothing listens. It
+    # does not require the
+    # PostgreSQL target to be
+    # reachable. Proxy
+    # variables play no part
+    # in nc.
+    healthcheck:
+      test: ["CMD", "/bin/sh", "-c", "printf 'GET / HTTP/1.0\\r\\n\\r\\n' | nc -w 5 127.0.0.1 9187 | head -n 1 | grep -q '^HTTP/'"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+x-app-meta:
+  web:
+    port: 18534
+    protocol: http
